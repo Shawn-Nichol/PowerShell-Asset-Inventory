@@ -7,6 +7,10 @@ function New-BaseRecord
     .DESCRIPTION
         Every key starts empty, so a computer that could not be audited still
         produces a complete row. Values in -Details replace the empty defaults.
+
+    .PARAMETER CommonApplications
+        Names of the applications reported as columns. Each starts empty
+        here and is filled in with its version once the computer is audited.
     #>
     [CmdletBinding()]
     param
@@ -14,7 +18,9 @@ function New-BaseRecord
         [Parameter(Mandatory)]
         [string]$ComputerName,
 
-        [hashtable]$Details = @{}
+        [hashtable]$Details = @{},
+
+        [string[]]$CommonApplications = @()
     )
 
     $Base = @{
@@ -47,6 +53,13 @@ function New-BaseRecord
         Smb1             = ''
         Firewall         = ''
         RebootPending    = ''
+        TeamViewerID     = ''
+        CommonApps       = [ordered]@{}
+    }
+
+    foreach ($Name in $CommonApplications)
+    {
+        $Base.CommonApps[$Name] = ''
     }
 
     foreach ($Key in $Details.Keys)

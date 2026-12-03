@@ -55,6 +55,6 @@ function Invoke-InventoryRemoting
             ) | Select-Object -First 1
 
             Write-Warning "$Computer - $Message"
-            New-StatusRecord -ComputerName $Computer -Notes "Error: $Message"
+            New-StatusRecord -ComputerName $Computer -Notes "Error: $Message" -CommonApplications $Settings.CommonApplications
         }
 }

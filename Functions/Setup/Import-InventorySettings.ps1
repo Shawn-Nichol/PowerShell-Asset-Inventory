@@ -23,6 +23,10 @@ function Import-InventorySettings
 
         Every application definition is filled in with defaults here, so the
         rest of the code can use the values directly without checking them.
+
+        CommonApplications lists the names of applications marked
+        Common = $true. They are reported as columns on every row rather
+        than as rows of their own.
     #>
     [CmdletBinding()]
     param
@@ -70,17 +74,27 @@ function Import-InventorySettings
             UserType      = [string]$Definition.UserType
             ServiceType   = [string](Get-ValueOrDefault -Value $Definition.ServiceType -Default 'Application')
             Executable    = [string]$Definition.Executable
+            Common        = [bool]$Definition.Common
             Notes         = $DefinitionNotes[$IsDescribed]
         }
     }
+
+    # Common applications become report columns, in the order they are listed.
+    $CommonApplications = @(
+        $Applications |
+            Where-Object { $_.Common } |
+            ForEach-Object { $_.Name } |
+            Select-Object -Unique
+    )
 
     # Combine keeps a full path as-is and puts a plain file name in the Local folder.
     $ComputerList = Get-ValueOrDefault -Value $LocalSettings.ComputerList -Default 'Computers.txt'
 
     @{
-        Applications     = @($Applications)
-        ComputerListPath = [System.IO.Path]::Combine($LocalFolder, $ComputerList)
-        Network          = @{
+        Applications       = @($Applications)
+        CommonApplications = $CommonApplications
+        ComputerListPath   = [System.IO.Path]::Combine($LocalFolder, $ComputerList)
+        Network            = @{
             PrimarySubnet    = [string]$LocalSettings.Network.PrimarySubnet
             OnAirSubnet      = [string]$LocalSettings.Network.OnAirSubnet
             WheatstoneSubnet = [string]$LocalSettings.Network.WheatstoneSubnet

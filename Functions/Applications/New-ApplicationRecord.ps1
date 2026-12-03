@@ -6,7 +6,7 @@ function New-ApplicationRecord
 
     .PARAMETER AppDetails
         Extra details for specific applications, keyed by definition Name,
-        for example @{ Burli = <license info>; TeamViewer = <ID> }.
+        for example @{ Burli = <license info> }.
     #>
     [CmdletBinding()]
     param
@@ -24,7 +24,7 @@ function New-ApplicationRecord
 
     $Definition = $Application.Definition
 
-    # Only some applications have extra details (Burli licensing, TeamViewer ID).
+    # Only some applications have extra details (Burli licensing).
     # Looking the name up returns nothing for every other application, so
     # those columns stay empty without needing an if statement.
     $Details = $AppDetails[$Definition.Name]
@@ -39,6 +39,5 @@ function New-ApplicationRecord
         -Version $Application.DisplayVersion `
         -LicenseType $Details.LicenseType `
         -HaspID $Details.HaspID `
-        -TeamViewerID $Details.TeamViewerID `
         -Notes $Definition.Notes
 }

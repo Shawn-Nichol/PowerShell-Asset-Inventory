@@ -8,7 +8,9 @@ function Get-MachineInfo
     param
     (
         [Parameter(Mandatory)]
-        [hashtable]$Network
+        [hashtable]$Network,
+
+        [string[]]$CommonApplications = @()
     )
 
     $System   = Get-SystemInfo
@@ -53,5 +55,5 @@ function Get-MachineInfo
         RebootPending    = $Security.RebootPending
     }
 
-    New-BaseRecord -ComputerName $env:COMPUTERNAME -Details $Details
+    New-BaseRecord -ComputerName $env:COMPUTERNAME -Details $Details -CommonApplications $CommonApplications
 }

@@ -11,7 +11,9 @@
       2. Reports it as Offline if it does not respond at all
       3. Optionally repairs WinRM with PsExec (-RepairWinRM)
       4. Runs the audit on all reachable computers in parallel
-      5. Writes one row per tracked application to a timestamped CSV
+      5. Writes one row per tracked application to a timestamped CSV.
+         Applications marked Common (installed everywhere, such as
+         TeamViewer) are columns on every row instead of rows of their own.
 
     The local computer is audited directly, without remoting.
     Every target appears in the report, either with its applications or
@@ -123,7 +125,9 @@ $SkippedComputers = @($Checked | Where-Object Status -notin 'Local', 'Ready')
 # Step 2: collect the rows. Every computer produces at least one row.
 $Records = @(
     $LocalComputers   | ForEach-Object { & $InventoryScript $Settings }
-    $SkippedComputers | ForEach-Object { New-StatusRecord -ComputerName $_.ComputerName -Notes $_.Status }
+    $SkippedComputers | ForEach-Object {
+        New-StatusRecord -ComputerName $_.ComputerName -Notes $_.Status -CommonApplications $Settings.CommonApplications
+    }
 
     Invoke-InventoryRemoting `
         -ComputerName $ReadyComputers `

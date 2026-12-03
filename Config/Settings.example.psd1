@@ -29,6 +29,8 @@
     # Applications that should not be published, such as security tools.
     # Same format as Config\Applications.psd1. These are checked first,
     # so they take priority when both lists would match the same program.
+    # Add Common = $true for tools installed on every computer, so they get
+    # a version column instead of a row on every computer.
     Applications = @(
         @{
             Name          = 'Example Security Agent'
@@ -36,6 +38,7 @@
             Functionality = 'Endpoint Security'
             UserType      = 'Service - Security'
             ServiceType   = 'Service'
+            Common        = $true
         }
     )
 }

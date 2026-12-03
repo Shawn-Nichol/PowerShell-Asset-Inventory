@@ -13,6 +13,10 @@
 #   UserType       End User / Server / Service classification
 #   ServiceType    Service or Application (defaults to Application)
 #   Executable     Known executable, used when it cannot be discovered
+#   Common         $true for applications installed on (almost) every computer,
+#                  such as remote access tools. A common application gets its
+#                  own '<Name> Version' column on every row instead of its own
+#                  row, showing the version or 'Not installed'.
 #
 # Entries are checked in order and the first match wins, so put more specific
 # patterns (for example 'GV Stratus') before general ones.
@@ -75,6 +79,7 @@
             UserType      = 'End User'
             ServiceType   = 'Application'
             Executable    = 'TeamViewer.exe'
+            Common        = $true
         }
 
         # Tracked, but not yet described

@@ -6,8 +6,12 @@ function New-AuditRecord
 
     .DESCRIPTION
         The property names and order here define the CSV columns:
-        computer, hardware, users, network, security, application,
-        licensing and remote access, then notes.
+        computer, hardware, users, network, security, common applications
+        and remote access, application, licensing, then notes.
+
+        Common applications add one '<Name> Version' column each, taken from
+        $Base.CommonApps. Every row for a run is built from the same list of
+        names, so all rows have the same columns.
     #>
     [CmdletBinding()]
     param
@@ -23,11 +27,10 @@ function New-AuditRecord
         [string]$Version = '',
         [string]$LicenseType = '',
         [string]$HaspID = '',
-        [string]$TeamViewerID = '',
         [string]$Notes = ''
     )
 
-    [PSCustomObject]@{
+    $Computer = [ordered]@{
         # Computer
         'Server / Workstation Name'                     = $Base.ComputerName
         'On-Air or Office'                              = $Base.Location
@@ -66,7 +69,20 @@ function New-AuditRecord
         'SMBv1'                                         = $Base.Smb1
         'Firewall'                                      = $Base.Firewall
         'Reboot Pending'                                = $Base.RebootPending
+    }
 
+    # Common applications and remote access: one version column per common
+    # application, then the TeamViewer ID.
+    $CommonColumns = [ordered]@{}
+
+    foreach ($Name in $Base.CommonApps.Keys)
+    {
+        $CommonColumns["$Name Version"] = [string]$Base.CommonApps[$Name]
+    }
+
+    $CommonColumns['TeamViewer ID'] = $Base.TeamViewerID
+
+    $Application = [ordered]@{
         # Application
         'Application Name'                              = $ApplicationName
         'Version'                                       = $Version
@@ -75,11 +91,19 @@ function New-AuditRecord
         'Service / App'                                 = $ServiceType
         'Executable / startup'                          = $Executable
 
-        # Licensing and remote access
+        # Licensing
         'Network HASP, Dedicated HASP, by File (codes)' = $LicenseType
         'Hasp ID'                                       = $HaspID
-        'TeamViewer ID'                                 = $TeamViewerID
 
         'Notes'                                         = $Notes
     }
+
+    $Row = [ordered]@{}
+
+    foreach ($Section in $Computer, $CommonColumns, $Application)
+    {
+        foreach ($Key in $Section.Keys) { $Row[$Key] = $Section[$Key] }
+    }
+
+    [PSCustomObject]$Row
 }

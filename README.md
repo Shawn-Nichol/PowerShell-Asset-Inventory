@@ -26,6 +26,7 @@ A PowerShell-based asset inventory and application auditing tool for Windows env
 - Hardware and virtualization detection (VMware, Hyper-V, and physical hardware).
 - BIOS details and serial number, CPU, RAM, and C: drive size and free space.
 - Security settings: Secure Boot, TPM, BitLocker, RDP, SMBv1, Windows Firewall and pending reboots.
+- Common applications (installed on every computer, such as TeamViewer) reported as version columns instead of extra rows.
 - TeamViewer version and ID discovery.
 - Network classification and IP discovery.
 - Sentinel/HASP license discovery and reporting.
@@ -62,6 +63,8 @@ The script generates a timestamped CSV containing the following information:
 - RDP and SMBv1 Status
 - Windows Firewall Profiles
 - Reboot Pending
+- A version column for each common application (for example TeamViewer Version)
+- TeamViewer ID
 - Application Name
 - Software Version
 - Functionality
@@ -69,10 +72,23 @@ The script generates a timestamped CSV containing the following information:
 - Service or Application Type
 - Executable Name
 - Licensing Information and HASP ID
-- TeamViewer ID
 - Notes
 
 Rows are sorted by computer, then application. Computer details repeat on each of that computer's rows, so every row can be filtered on its own.
+
+### Common applications: columns instead of rows
+
+Some applications are on every computer, such as remote access tools. Giving each of them its own row would add a near-identical row to every computer and bury the applications that make each machine different. Mark these applications with `Common = $true` in `Config\Applications.psd1` (or in `Local\Settings.psd1` for applications you don't want published):
+
+```powershell
+@{
+    Name          = 'TeamViewer'
+    Functionality = 'Remote Access'
+    Common        = $true
+}
+```
+
+Each common application gets a `<Name> Version` column on every row, showing the installed version, `Not installed`, or blank when the computer could not be audited. Every other tracked application still gets its own row. A computer with only common applications gets a single row noted "No other tracked applications found".
 
 The report can include TeamViewer IDs and user names, so treat it as sensitive and store it accordingly. The resulting report provides a clean, one-row-per-application inventory that can be used for audits, software lifecycle planning, licensing reviews, infrastructure assessments, and migration projects.
 
@@ -86,7 +102,7 @@ Everything specific to your environment lives in one git-ignored `Local` folder,
 2. Copy `Config\Settings.example.psd1` to `Local\Settings.psd1` and set:
    - `ComputerList`: the computer list file name (default `Computers.txt`)
    - `Network`: your main, On-Air and Wheatstone subnets
-   - `Applications`: applications you don't want published, such as security tools
+   - `Applications`: applications you don't want published, such as security tools. Add `Common = $true` to any that are on every computer.
 3. Copy `Config\Computers.example.txt` to `Local\Computers.txt` and list your hostnames, one per line.
 4. Review `Config\Applications.psd1`, the public list of applications to track.
 5. Run the inventory:
@@ -128,7 +144,7 @@ Functions\
   Remoting\                Computer status checks, WinRM, parallel remoting
   System\                  Machine details: OS, BIOS, hardware, network, users
   Security\                Secure Boot, TPM, BitLocker, RDP, SMBv1, firewall, pending reboot
-  Applications\            Installed applications, executables, Burli licensing, TeamViewer ID
+  Applications\            Installed and common applications, executables, Burli licensing, TeamViewer ID
   Reporting\               Report rows, CSV export, summary
 ```
 
@@ -211,7 +227,7 @@ flowchart TD
 
 ### What runs on each computer
 
-`Get-ComputerInventory` is the function sent to every target. It gathers the machine details once, then builds one row per tracked application. If nothing matches it returns a "No tracked applications found" row, and if anything fails it returns an error row, so every computer appears in the report.
+`Get-ComputerInventory` is the function sent to every target. It gathers the machine details once, records the version of each common application in its own column, then builds one row per other tracked application. If nothing else matches it returns a "No other tracked applications found" row, and if anything fails it returns an error row, so every computer appears in the report.
 
 ```mermaid
 flowchart LR
@@ -236,8 +252,9 @@ flowchart LR
 
     Inv --> Installed["Get-InstalledApplication<br/>reads the Uninstall registry keys"]
     Installed --> Find["Find-ApplicationDefinition<br/>matches against Applications.psd1"]
+    Installed --> CommonVer["Get-CommonApplicationVersion<br/>common applications become columns"]
 
-    Inv --> AppRec["New-ApplicationRecord<br/>one per installed application"]
+    Inv --> AppRec["New-ApplicationRecord<br/>one per other installed application"]
     AppRec --> Exe["Get-ExecutableName"]
     AppRec --> Audit["New-AuditRecord<br/>defines the CSV columns"]
 
@@ -281,7 +298,8 @@ flowchart LR
 | Applications | `Get-HaspLicenseType` | Returns Dedicated or Network HASP |
 | Applications | `Get-InstalledApplication` | Finds installed programs that match a tracked application |
 | Applications | `Find-ApplicationDefinition` | Returns the first definition whose pattern matches a program name |
-| Applications | `New-ApplicationRecord` | Builds the row for one installed application |
+| Applications | `Get-CommonApplicationVersion` | Returns the version of each common application for its column |
+| Applications | `New-ApplicationRecord` | Builds the row for one installed application that is not common |
 | Applications | `Get-ExecutableName` | Works out the application's main executable |
 | Applications | `New-BurliRegistryRecord` | Adds a Burli row when Burli is only in the registry |
 | Reporting | `New-StatusRecord` | Creates a row for a computer that could not be audited |

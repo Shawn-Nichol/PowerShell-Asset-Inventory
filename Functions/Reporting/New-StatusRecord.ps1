@@ -11,8 +11,12 @@ function New-StatusRecord
         [string]$ComputerName,
 
         [Parameter(Mandatory)]
-        [string]$Notes
+        [string]$Notes,
+
+        [string[]]$CommonApplications = @()
     )
 
-    New-AuditRecord -Base (New-BaseRecord -ComputerName $ComputerName) -Notes $Notes
+    $Base = New-BaseRecord -ComputerName $ComputerName -CommonApplications $CommonApplications
+
+    New-AuditRecord -Base $Base -Notes $Notes
 }
