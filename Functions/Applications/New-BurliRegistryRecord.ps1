@@ -2,7 +2,7 @@ function New-BurliRegistryRecord
 {
     <#
     .SYNOPSIS
-        Creates a Burli row when Burli is in the registry but missing from
+        Creates a Burli Applications sheet row when Burli is in the registry but missing from
         the installed programs list. Returns nothing otherwise.
     #>
     [CmdletBinding()]
@@ -25,7 +25,7 @@ function New-BurliRegistryRecord
 
     $Definition = $Applications | Where-Object { $_.Name -eq 'Burli' } | Select-Object -First 1
 
-    New-AuditRecord `
+    New-ApplicationRow `
         -Base $Base `
         -ApplicationName 'Burli' `
         -Functionality $Definition.Functionality `

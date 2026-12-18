@@ -2,7 +2,7 @@ function New-ApplicationRecord
 {
     <#
     .SYNOPSIS
-        Creates the report row for one installed application.
+        Creates the Applications sheet row for one installed non-standard application.
 
     .PARAMETER AppDetails
         Extra details for specific applications, keyed by definition Name,
@@ -29,7 +29,7 @@ function New-ApplicationRecord
     # those columns stay empty without needing an if statement.
     $Details = $AppDetails[$Definition.Name]
 
-    New-AuditRecord `
+    New-ApplicationRow `
         -Base $Base `
         -ApplicationName $Application.DisplayName `
         -Functionality $Definition.Functionality `

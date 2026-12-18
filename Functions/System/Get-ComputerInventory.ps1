@@ -2,16 +2,17 @@ function Get-ComputerInventory
 {
     <#
     .SYNOPSIS
-        Audits the computer it runs on and returns one row per tracked application.
+        Audits the computer it runs on and returns its Computers sheet row
+        and its Applications sheet rows.
 
     .DESCRIPTION
-        This is what runs on each target computer. Common applications (those
-        marked Common, such as TeamViewer) are reported in their own columns
-        on every row; every other tracked application gets its own row.
+        This is what runs on each target computer. It returns:
+          - one Computers sheet row, with a version column for each standard
+            (Common) application such as TeamViewer
+          - one Applications sheet row per non-standard tracked application
 
-        It always returns at least one row: an error row if something fails,
-        or a "No other tracked applications found" row if only common
-        applications (or nothing) matched.
+        The Computers row is always returned: if something fails it carries
+        the error in Notes, so the computer never drops out of the report.
 
     .PARAMETER Settings
         Output of Import-InventorySettings: Applications, CommonApplications
@@ -34,30 +35,30 @@ function Get-ComputerInventory
         $Processes     = @(Get-RunningProcess)
         $InstalledApps = @(Get-InstalledApplication -Applications $Settings.Applications)
 
-        # Common applications are columns on every row, not rows of their own.
+        # Standard applications are columns on the Computers sheet.
         $Base.CommonApps   = Get-CommonApplicationVersion -InstalledApps $InstalledApps -CommonApplications $Common
         $Base.TeamViewerID = (Get-TeamViewerInfo).TeamViewerID
-        $RowApps           = @($InstalledApps | Where-Object { -not $_.Definition.Common })
+        $OtherApps         = @($InstalledApps | Where-Object { -not $_.Definition.Common })
 
         # Extra details for specific applications, keyed by definition Name.
         $AppDetails = @{
             'Burli' = Get-BurliInfo
         }
 
-        $Records = @(
-            $RowApps | ForEach-Object {
+        # Everything else goes on the Applications sheet.
+        $ApplicationRows = @(
+            $OtherApps | ForEach-Object {
                 New-ApplicationRecord -Base $Base -Application $_ -AppDetails $AppDetails -RunningProcesses $Processes
             }
 
             New-BurliRegistryRecord -Base $Base -Burli $AppDetails.Burli -InstalledApps $InstalledApps -Applications $Settings.Applications
         )
 
-        if ($Records.Count -eq 0) { return New-AuditRecord -Base $Base -Notes 'No other tracked applications found' }
-
-        return $Records
+        New-ComputerRecord -Base $Base -ApplicationCount $ApplicationRows.Count
+        $ApplicationRows
     }
     catch
     {
-        return New-AuditRecord -Base $Base -Notes "Error: $($_.Exception.Message)"
+        New-ComputerRecord -Base $Base -Notes "Error: $($_.Exception.Message)"
     }
 }

@@ -2,7 +2,7 @@ function New-StatusRecord
 {
     <#
     .SYNOPSIS
-        Creates a report row for a computer that could not be audited.
+        Creates the Computers sheet row for a computer that could not be audited.
     #>
     [CmdletBinding()]
     param
@@ -18,5 +18,5 @@ function New-StatusRecord
 
     $Base = New-BaseRecord -ComputerName $ComputerName -CommonApplications $CommonApplications
 
-    New-AuditRecord -Base $Base -Notes $Notes
+    New-ComputerRecord -Base $Base -Notes $Notes
 }

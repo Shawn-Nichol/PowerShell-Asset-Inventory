@@ -29,8 +29,12 @@
     # Applications that should not be published, such as security tools.
     # Same format as Config\Applications.psd1. These are checked first,
     # so they take priority when both lists would match the same program.
-    # Add Common = $true for tools installed on every computer, so they get
-    # a version column instead of a row on every computer.
+    # Add Common = $true for standard tools installed on every computer, so
+    # they get a version column on the Computers sheet instead of a row on
+    # the Applications sheet.
+    # Keep Match specific: a broad wildcard can also catch unrelated programs
+    # from the same vendor. Check the exact name under
+    # Settings > Apps > Installed apps (or the Uninstall registry key) first.
     Applications = @(
         @{
             Name          = 'Example Security Agent'

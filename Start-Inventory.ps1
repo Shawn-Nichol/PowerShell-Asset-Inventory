@@ -3,7 +3,7 @@
 <#
 .SYNOPSIS
     Inventories broadcast applications, licensing and system details across
-    Windows computers and exports the results to CSV.
+    Windows computers and exports the results to Excel or CSV.
 
 .DESCRIPTION
     For each target computer, Start-Inventory.ps1:
@@ -11,9 +11,13 @@
       2. Reports it as Offline if it does not respond at all
       3. Optionally repairs WinRM with PsExec (-RepairWinRM)
       4. Runs the audit on all reachable computers in parallel
-      5. Writes one row per tracked application to a timestamped CSV.
-         Applications marked Common (installed everywhere, such as
-         TeamViewer) are columns on every row instead of rows of their own.
+      5. Writes a report with two sheets:
+           Computers     one row per computer. Standard applications
+                         (marked Common, such as TeamViewer) are version
+                         columns here.
+           Applications  one row per non-standard application found.
+         With the ImportExcel module installed this is one .xlsx workbook;
+         otherwise it is one CSV per sheet.
 
     The local computer is audited directly, without remoting.
     Every target appears in the report, either with its applications or
@@ -37,7 +41,7 @@
     Public list of applications to track. Defaults to Config\Applications.psd1.
 
 .PARAMETER OutputPath
-    Folder for the CSV report. Defaults to the Output folder next to this script.
+    Folder for the report. Defaults to the Output folder next to this script.
 
 .PARAMETER RepairWinRM
     Try to enable WinRM with PsExec on computers that respond to ping but
@@ -122,7 +126,8 @@ $LocalComputers   = @($Checked | Where-Object Status -eq 'Local')
 $ReadyComputers   = @($Checked | Where-Object Status -eq 'Ready' | ForEach-Object ComputerName)
 $SkippedComputers = @($Checked | Where-Object Status -notin 'Local', 'Ready')
 
-# Step 2: collect the rows. Every computer produces at least one row.
+# Step 2: collect the rows. Every computer produces one Computers sheet row,
+# plus one Applications sheet row per non-standard application.
 $Records = @(
     $LocalComputers   | ForEach-Object { & $InventoryScript $Settings }
     $SkippedComputers | ForEach-Object {

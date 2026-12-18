@@ -3,11 +3,11 @@
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-blue?logo=powershell&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows&logoColor=white)
 ![Protocol](https://img.shields.io/badge/Protocol-WinRM%20%7C%20CIM-00599E)
-![Output](https://img.shields.io/badge/Output-CSV_Reports-green?logo=microsoftcsv&logoColor=white)
+![Output](https://img.shields.io/badge/Output-Excel_%7C_CSV-green?logo=microsoftexcel&logoColor=white)
 ![Discovery](https://img.shields.io/badge/Discovery-Sentinel_HASP_%7C_Burli-purple)
 
 
-A PowerShell-based asset inventory and application auditing tool for Windows environments. The script remotely scans workstations and servers, discovers installed applications, gathers licensing and system information, and exports the results into a structured CSV report.
+A PowerShell-based asset inventory and application auditing tool for Windows environments. The script remotely scans workstations and servers, discovers installed applications, gathers licensing and system information, and exports the results into a two-sheet report: one for computers and one for the non-standard applications found on them.
 
 ## Features
 
@@ -26,14 +26,15 @@ A PowerShell-based asset inventory and application auditing tool for Windows env
 - Hardware and virtualization detection (VMware, Hyper-V, and physical hardware).
 - BIOS details and serial number, CPU, RAM, and C: drive size and free space.
 - Security settings: Secure Boot, TPM, BitLocker, RDP, SMBv1, Windows Firewall and pending reboots.
-- Common applications (installed on every computer, such as TeamViewer) reported as version columns instead of extra rows.
+- Standard applications (installed on every computer, such as TeamViewer or your endpoint security agent) reported as version columns on the Computers sheet.
+- Non-standard applications listed on their own Applications sheet.
 - TeamViewer version and ID discovery.
 - Network classification and IP discovery.
 - Sentinel/HASP license discovery and reporting.
 - Auto-logon status and account, plus the last logged-on user.
 - Wheatstone network interface detection.
 - Executable and application version discovery.
-- CSV report generation for asset management and compliance tracking.
+- Excel workbook (with ImportExcel) or CSV report generation for asset management and compliance tracking.
 
 ## Purpose
 
@@ -41,7 +42,11 @@ Many organizations have specialized software, licensing dongles, virtual machine
 
 ## Output
 
-The script generates a timestamped CSV containing the following information:
+Each run produces a report with two sheets. With the [ImportExcel](https://github.com/dfinke/ImportExcel) module installed it is a single workbook, `AssetInventory-<date>_<time>.xlsx`, with filters and a frozen header row on each sheet. Without it, each sheet is its own CSV: `AssetInventory-<date>_<time>-Computers.csv` and `AssetInventory-<date>_<time>-Applications.csv`.
+
+### Computers sheet
+
+One row per computer, including computers that could not be audited:
 
 - Computer Name
 - On-Air or Office Location
@@ -63,8 +68,16 @@ The script generates a timestamped CSV containing the following information:
 - RDP and SMBv1 Status
 - Windows Firewall Profiles
 - Reboot Pending
-- A version column for each common application (for example TeamViewer Version)
+- A version column for each standard application (for example TeamViewer Version)
 - TeamViewer ID
+- Non-Standard Applications (how many rows the computer has on the Applications sheet)
+- Notes (Offline, WinRM unavailable, or the error message)
+
+### Applications sheet
+
+One row per non-standard application found, sorted by computer then application:
+
+- Computer Name and On-Air or Office Location (to filter and match back to the Computers sheet)
 - Application Name
 - Software Version
 - Functionality
@@ -74,11 +87,9 @@ The script generates a timestamped CSV containing the following information:
 - Licensing Information and HASP ID
 - Notes
 
-Rows are sorted by computer, then application. Computer details repeat on each of that computer's rows, so every row can be filtered on its own.
+### Standard applications: columns instead of rows
 
-### Common applications: columns instead of rows
-
-Some applications are on every computer, such as remote access tools. Giving each of them its own row would add a near-identical row to every computer and bury the applications that make each machine different. Mark these applications with `Common = $true` in `Config\Applications.psd1` (or in `Local\Settings.psd1` for applications you don't want published):
+Some applications are on every computer, such as remote access tools and security agents. Listing each of them on the Applications sheet would add a near-identical row for every computer and bury the applications that make each machine different. Mark these applications with `Common = $true` in `Config\Applications.psd1`, or in `Local\Settings.psd1` for applications you don't want published:
 
 ```powershell
 @{
@@ -88,13 +99,17 @@ Some applications are on every computer, such as remote access tools. Giving eac
 }
 ```
 
-Each common application gets a `<Name> Version` column on every row, showing the installed version, `Not installed`, or blank when the computer could not be audited. Every other tracked application still gets its own row. A computer with only common applications gets a single row noted "No other tracked applications found".
+Each standard application gets a `<Name> Version` column on the Computers sheet, showing the installed version, `Not installed`, or blank when the computer could not be audited. A `Not installed` value is an easy way to spot a computer that is missing a standard tool. Every other tracked application goes on the Applications sheet.
 
-The report can include TeamViewer IDs and user names, so treat it as sensitive and store it accordingly. The resulting report provides a clean, one-row-per-application inventory that can be used for audits, software lifecycle planning, licensing reviews, infrastructure assessments, and migration projects.
+The report can include TeamViewer IDs, user names and security tool versions, so treat it as sensitive and store it accordingly. It can be used for audits, software lifecycle planning, licensing reviews, infrastructure assessments, and migration projects.
 
 ## Getting Started
 
-Requirements: Windows PowerShell 5.1 or later, WinRM enabled on target computers, and admin rights on the targets. PsExec is only needed for `-RepairWinRM`.
+Requirements: Windows PowerShell 5.1 or later, WinRM enabled on target computers, and admin rights on the targets. PsExec is only needed for `-RepairWinRM`. For a single Excel workbook instead of two CSVs, install ImportExcel on the computer you run the inventory from (Excel itself is not needed):
+
+```powershell
+Install-Module ImportExcel -Scope CurrentUser
+```
 
 Everything specific to your environment lives in one git-ignored `Local` folder, so you never have to edit the code:
 
@@ -102,7 +117,7 @@ Everything specific to your environment lives in one git-ignored `Local` folder,
 2. Copy `Config\Settings.example.psd1` to `Local\Settings.psd1` and set:
    - `ComputerList`: the computer list file name (default `Computers.txt`)
    - `Network`: your main, On-Air and Wheatstone subnets
-   - `Applications`: applications you don't want published, such as security tools. Add `Common = $true` to any that are on every computer.
+   - `Applications`: applications you don't want published, such as security tools. Add `Common = $true` to any that are on every computer. Keep `Match` specific, using the exact name shown in Installed apps, so it doesn't catch other programs from the same vendor.
 3. Copy `Config\Computers.example.txt` to `Local\Computers.txt` and list your hostnames, one per line.
 4. Review `Config\Applications.psd1`, the public list of applications to track.
 5. Run the inventory:
@@ -124,7 +139,7 @@ Everything specific to your environment lives in one git-ignored `Local` folder,
 Get-Help .\Start-Inventory.ps1 -Full
 ```
 
-Reports are saved to the `Output` folder as `AssetInventory-<date>_<time>.csv`. Every target appears in the report; computers that could not be audited get a row explaining why (Offline, WinRM unavailable, or the error message).
+Reports are saved to the `Output` folder (see [Output](#output)). Every target appears on the Computers sheet; computers that could not be audited get a row explaining why (Offline, WinRM unavailable, or the error message).
 
 The `Local` and `Output` folders are git-ignored, so hostnames, internal subnets, privately tracked applications and reports are never committed.
 
@@ -145,7 +160,7 @@ Functions\
   System\                  Machine details: OS, BIOS, hardware, network, users
   Security\                Secure Boot, TPM, BitLocker, RDP, SMBv1, firewall, pending reboot
   Applications\            Installed and common applications, executables, Burli licensing, TeamViewer ID
-  Reporting\               Report rows, CSV export, summary
+  Reporting\               Computers and Applications rows, Excel/CSV export, summary
 ```
 
 `Start-Inventory.ps1` reads as three steps: work out the status of each computer (local, ready, offline or WinRM unavailable), collect the rows, then export. Each function does one job and lives in its own file, grouped into subfolders by topic. The code uses pipelines, lookup tables and early returns instead of nested if/else blocks.
@@ -193,7 +208,7 @@ flowchart TD
 
     subgraph Output["4. Output"]
         Export["Export-InventoryReport"]
-        Csv[("Output folder<br/>AssetInventory-date.csv")]
+        Csv[("Output folder<br/>Computers and Applications sheets<br/>(.xlsx, or one .csv each)")]
         Summary["Write-InventorySummary"]
     end
 
@@ -227,13 +242,13 @@ flowchart TD
 
 ### What runs on each computer
 
-`Get-ComputerInventory` is the function sent to every target. It gathers the machine details once, records the version of each common application in its own column, then builds one row per other tracked application. If nothing else matches it returns a "No other tracked applications found" row, and if anything fails it returns an error row, so every computer appears in the report.
+`Get-ComputerInventory` is the function sent to every target. It gathers the machine details once and returns one Computers sheet row, with the version of each standard application in its own column, plus one Applications sheet row per non-standard tracked application. If anything fails, the Computers row carries the error in Notes, so every computer appears in the report.
 
 ```mermaid
 flowchart LR
     Inv(["Get-ComputerInventory"])
 
-    Inv --> Machine["Get-MachineInfo<br/>details shared by every row"]
+    Inv --> Machine["Get-MachineInfo<br/>computer details"]
     Machine --> Sys["Get-SystemInfo<br/>OS, VM or hardware model, time zone"]
     Machine --> NetInfo["Get-NetworkInfo<br/>IP addresses, subnet, gateway, DHCP or Static,<br/>On-Air or Office, Wheatstone IP"]
     Machine --> Bios["Get-BiosInfo<br/>BIOS and serial number"]
@@ -254,14 +269,15 @@ flowchart LR
     Installed --> Find["Find-ApplicationDefinition<br/>matches against Applications.psd1"]
     Installed --> CommonVer["Get-CommonApplicationVersion<br/>common applications become columns"]
 
-    Inv --> AppRec["New-ApplicationRecord<br/>one per other installed application"]
+    Inv --> CompRec["New-ComputerRecord<br/>Computers sheet row, always returned"]
+    CommonVer -.->|version columns| CompRec
+
+    Inv --> AppRec["New-ApplicationRecord<br/>one per non-standard application"]
     AppRec --> Exe["Get-ExecutableName"]
-    AppRec --> Audit["New-AuditRecord<br/>defines the CSV columns"]
+    AppRec --> AppRow["New-ApplicationRow<br/>Applications sheet row"]
 
     Inv --> BurliRec["New-BurliRegistryRecord<br/>Burli found only in the registry"]
-    BurliRec --> Audit
-
-    Inv -->|no matches or error| Audit
+    BurliRec --> AppRow
 ```
 
 ### Function reference
@@ -278,7 +294,7 @@ flowchart LR
 | Remoting | `Repair-WinRM` | Enables WinRM with PsExec (only with `-RepairWinRM`) |
 | Remoting | `Invoke-InventoryRemoting` | Runs the inventory on all ready computers in parallel |
 | System | `Get-ComputerInventory` | Audits one computer and returns its rows |
-| System | `Get-MachineInfo` | Collects the details shared by every row |
+| System | `Get-MachineInfo` | Collects the computer details |
 | System | `Get-SystemInfo` | Returns the OS, whether it is a VM or physical hardware, and the time zone |
 | System | `Get-NetworkInfo` | Returns the main IP with subnet mask and gateway, Wheatstone and other IPs, DHCP or Static, and On-Air or Office |
 | System | `Get-BiosInfo` | Returns the BIOS manufacturer, version, release date and serial number |
@@ -299,13 +315,14 @@ flowchart LR
 | Applications | `Get-InstalledApplication` | Finds installed programs that match a tracked application |
 | Applications | `Find-ApplicationDefinition` | Returns the first definition whose pattern matches a program name |
 | Applications | `Get-CommonApplicationVersion` | Returns the version of each common application for its column |
-| Applications | `New-ApplicationRecord` | Builds the row for one installed application that is not common |
+| Applications | `New-ApplicationRecord` | Builds the Applications sheet row for one installed non-standard application |
 | Applications | `Get-ExecutableName` | Works out the application's main executable |
-| Applications | `New-BurliRegistryRecord` | Adds a Burli row when Burli is only in the registry |
-| Reporting | `New-StatusRecord` | Creates a row for a computer that could not be audited |
-| Reporting | `New-BaseRecord` | Holds the machine details used in every row |
-| Reporting | `New-AuditRecord` | Creates one report row; its properties define the CSV columns |
-| Reporting | `Export-InventoryReport` | Writes the rows to a timestamped CSV |
+| Applications | `New-BurliRegistryRecord` | Adds a Burli Applications sheet row when Burli is only in the registry |
+| Reporting | `New-StatusRecord` | Creates the Computers sheet row for a computer that could not be audited |
+| Reporting | `New-BaseRecord` | Holds the machine details for a computer |
+| Reporting | `New-ComputerRecord` | Creates a Computers sheet row; its properties define that sheet's columns |
+| Reporting | `New-ApplicationRow` | Creates an Applications sheet row; its properties define that sheet's columns |
+| Reporting | `Export-InventoryReport` | Writes both sheets to an .xlsx workbook, or one CSV per sheet |
 | Reporting | `Write-InventorySummary` | Prints totals and the report location |
 
 ## Why I Built It
@@ -321,7 +338,7 @@ This project automates the discovery process and produces standardized reporting
 - PSExec
 - WMI/CIM
 - Windows Registry
-- CSV Reporting
+- Excel (ImportExcel) and CSV Reporting
 - Sentinel HASP Licensing
 - Remote Systems Administration
 
